@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Market+ | Аналог Ozon</title>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:12px;}
+        
+        .app{max-width:480px;width:100%;margin:0 auto;background:rgba(30,30,45,0.95);backdrop-filter:blur(10px);border-radius:40px;overflow:hidden;display:flex;flex-direction:column;height:92vh;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);}
+        
+        /* ЭКРАН ВХОДА */
+        .auth-screen{padding:48px 32px;text-align:center;}
+        .logo{font-size:64px;margin-bottom:16px;}
+        h1{font-size:32px;color:white;margin-bottom:8px;}
+        p{color:#a0a0c0;font-size:14px;margin-bottom:32px;}
+        .google-btn{background:white;border:none;border-radius:60px;padding:14px 20px;width:100%;font-size:16px;font-weight:600;color:#333;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;}
+        .google-btn:active{transform:scale(0.97);}
+        
+        /* ОСНОВНОЙ ЭКРАН */
+        .main-screen{display:none;flex-direction:column;height:100%;}
+        .header{background:rgba(20,20,35,0.95);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.08);}
+        .logo-small{font-size:20px;font-weight:bold;background:linear-gradient(135deg,#ff6b6b,#ee5a24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+        .user-info{display:flex;align-items:center;gap:12px;}
+        .user-avatar{width:36px;height:36px;background:#ff6b6b;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;color:white;}
+        .balance-badge{background:#ffaa33;border-radius:20px;padding:4px 12px;font-size:12px;color:#1a0b2e;font-weight:bold;}
+        .logout-btn{background:rgba(255,255,255,0.1);border:none;border-radius:30px;padding:6px 12px;color:white;font-size:12px;cursor:pointer;}
+        
+        /* НИЖНЯЯ НАВИГАЦИЯ */
+        .bottom-nav{display:flex;background:rgba(20,20,35,0.95);border-top:1px solid rgba(255,255,255,0.08);padding:8px 16px;gap:8px;}
+        .nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;padding:8px;border-radius:30px;color:#8888aa;font-size:11px;cursor:pointer;transition:all 0.2s;}
+        .nav-btn.active{background:#ff6b6b;color:white;}
+        .nav-icon{font-size:22px;}
+        
+        /* СТРАНИЦЫ */
+        .page{display:none;flex:1;overflow-y:auto;padding:16px;}
+        .page.active{display:block;}
+        
+        /* ТОВАРЫ */
+        .search-bar{width:100%;padding:12px 16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);border-radius:30px;color:white;margin-bottom:16px;}
+        .products-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+        .product-card{background:rgba(255,255,255,0.05);border-radius:20px;overflow:hidden;cursor:pointer;transition:transform 0.1s;}
+        .product-card:active{transform:scale(0.97);}
+        .product-img{width:100%;height:140px;object-fit:cover;background:#2a2a3e;}
+        .product-info{padding:10px;}
+        .product-title{color:white;font-size:14px;font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .product-price{color:#ffaa33;font-size:16px;font-weight:bold;}
+        .product-seller{font-size:10px;color:#8888aa;margin-top:4px;}
+        
+        /* ФОРМА ДОБАВЛЕНИЯ */
+        .add-form input, .add-form textarea, .add-form select{width:100%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);border-radius:30px;padding:12px 16px;color:white;margin-bottom:12px;}
+        .add-form textarea{border-radius:20px;resize:none;}
+        .file-input{background:rgba(255,255,255,0.08);border:1px dashed #ff6b6b;border-radius:30px;padding:20px;text-align:center;color:#8888aa;cursor:pointer;margin-bottom:12px;}
+        .preview-img{width:100%;border-radius:20px;margin-bottom:12px;max-height:150px;object-fit:cover;}
+        .submit-btn{background:#ff6b6b;border:none;border-radius:30px;padding:14px;color:white;font-weight:600;font-size:16px;cursor:pointer;}
+        
+        /* МОДАЛКА ПОПОЛНЕНИЯ */
+        .modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.95);display:flex;align-items:center;justify-content:center;z-index:200;}
+        .modal-content{background:#2a2a3e;border-radius:32px;padding:24px;width:90%;max-width:380px;}
+        .modal-content h3{color:white;margin-bottom:16px;}
+        .modal-content input{width:100%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:28px;padding:12px 16px;color:white;margin-bottom:12px;}
+        
+        .empty-state{text-align:center;color:#8888aa;padding:40px 20px;}
+        .my-products-list{display:flex;flex-direction:column;gap:12px;}
+        .my-product-item{display:flex;gap:12px;background:rgba(255,255,255,0.05);border-radius:20px;padding:12px;}
+        .my-product-img{width:60px;height:60px;border-radius:16px;object-fit:cover;}
+        .my-product-info{flex:1;}
+        .delete-btn{background:#ff4444;border:none;border-radius:20px;padding:6px 12px;color:white;font-size:12px;cursor:pointer;margin-top:6px;}
+        
+        .error-msg{color:#ff8888;font-size:12px;margin-top:8px;text-align:center;}
+        .success-msg{color:#88ff88;font-size:12px;margin-top:8px;text-align:center;}
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- ЭКРАН ВХОДА -->
+    <div id="authScreen" class="auth-screen">
+        <div class="logo">🛍️</div>
+        <h1>Market+</h1>
+        <p>Покупай и продавай за игровые деньги</p>
+        <button id="googleLoginBtn" class="google-btn">
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+            Войти через Google
+        </button>
+        <div id="authError" class="error-msg"></div>
+    </div>
+
+    <!-- ОСНОВНОЙ ЭКРАН -->
+    <div id="mainScreen" class="main-screen">
+        <div class="header">
+            <div class="logo-small">🛍️ Market+</div>
+            <div class="user-info">
+                <span class="balance-badge" id="balanceDisplay">0 ₽</span>
+                <button id="logoutBtn" class="logout-btn">Выйти</button>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА ЛЕНТА -->
+        <div id="feedPage" class="page active">
+            <input type="text" id="searchInput" class="search-bar" placeholder="🔍 Поиск товаров...">
+            <div class="products-grid" id="productsGrid"></div>
+        </div>
+
+        <!-- СТРАНИЦА ДОБАВЛЕНИЯ -->
+        <div id="addPage" class="page">
+            <div class="add-form">
+                <div class="file-input" id="fileInputArea">📷 Нажмите для выбора фото</div>
+                <input type="file" id="fileInput" accept="image/*" style="display:none;">
+                <img id="preview" class="preview-img" style="display:none;">
+                <input type="text" id="productTitle" placeholder="Название товара">
+                <textarea id="productDesc" placeholder="Описание" rows="3"></textarea>
+                <input type="number" id="productPrice" placeholder="Цена (₽)">
+                <button id="publishBtn" class="submit-btn">📢 Опубликовать товар</button>
+                <div id="publishMsg" class="error-msg"></div>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА ПРОФИЛЬ -->
+        <div id="profilePage" class="page">
+            <h3 style="color:white; margin-bottom:16px;">👤 Мой профиль</h3>
+            <div style="background:rgba(255,255,255,0.05);border-radius:20px;padding:16px;margin-bottom:20px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="color:white;">💰 Баланс</span>
+                    <span style="color:#ffaa33;font-size:24px;font-weight:bold;" id="profileBalance">0 ₽</span>
+                </div>
+                <button id="topupBtn" style="background:#ffaa33;border:none;border-radius:30px;padding:10px;color:#1a0b2e;font-weight:bold;margin-top:12px;width:100%;">💳 Пополнить баланс</button>
+            </div>
+            
+            <h3 style="color:white; margin-bottom:12px;">📦 Мои товары</h3>
+            <div id="myProductsList" class="my-products-list"></div>
+            
+            <h3 style="color:white; margin:20px 0 12px;">🛒 Мои покупки</h3>
+            <div id="myPurchasesList" class="my-products-list"></div>
+        </div>
+
+        <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+        <div class="bottom-nav">
+            <button class="nav-btn active" data-page="feed">🏠 Главная</button>
+            <button class="nav-btn" data-page="add">➕ Добавить</button>
+            <button class="nav-btn" data-page="profile">👤 Профиль</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyA2xAbOiLQ07xFQkemz1yLjCtytzbmQzeU",
+        authDomain: "pinboard-5e464.firebaseapp.com",
+        projectId: "pinboard-5e464",
+        storageBucket: "pinboard-5e464.firebasestorage.app",
+        messagingSenderId: "563602804000",
+        appId: "1:563602804000:web:c045381993e5da30c35b45"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+    
+    let currentUser = null;
+    let currentUserData = null;
+    
+    // ВХОД
+    document.getElementById("googleLoginBtn").onclick = async () => {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        try {
+            const result = await auth.signInWithPopup(provider);
+            const userData = await db.collection("users").doc(result.user.uid).get();
+            if(!userData.exists) {
+                await db.collection("users").doc(result.user.uid).set({
+                    name: result.user.displayName,
+                    email: result.user.email,
+                    balance: 5000,
+                    createdAt: new Date()
+                });
+            }
+        } catch(error) {
+            document.getElementById("authError").innerText = error.message;
+        }
+    };
+    
+    document.getElementById("logoutBtn").onclick = async () => { await auth.signOut(); location.reload(); };
+    
+    // ЗАГРУЗКА БАЛАНСА
+    async function loadBalance() {
+        const userDoc = await db.collection("users").doc(currentUser.uid).get();
+        const balance = userDoc.data()?.balance || 0;
+        document.getElementById("balanceDisplay").innerText = balance.toLocaleString() + " ₽";
+        document.getElementById("profileBalance").innerText = balance.toLocaleString() + " ₽";
+        return balance;
+    }
+    
+    // ПОПОЛНЕНИЕ ЧЕРЕЗ КОШЕЛЁК
+    document.getElementById("topupBtn").onclick = () => {
+        const modal = document.createElement('div'); modal.className = 'modal';
+        modal.innerHTML = `<div class="modal-content">
+            <h3>💳 Пополнение баланса</h3>
+            <input type="password" id="walletPassword" placeholder="Пароль от кошелька">
+            <input type="text" id="cardNumber" placeholder="Номер карты (16 цифр)">
+            <input type="number" id="topupSum" placeholder="Сумма пополнения (₽)">
+            <button id="confirmTopup" style="background:#ffaa33;border:none;border-radius:30px;padding:12px;color:#1a0b2e;font-weight:bold;">Пополнить</button>
+            <button id="cancelTopup" style="margin-top:8px;background:rgba(255,255,255,0.1);border:none;border-radius:30px;padding:10px;color:white;">Отмена</button>
+            <div id="topupMsg" class="error-msg"></div>
+        </div>`;
+        document.body.appendChild(modal);
+        
+        document.getElementById("confirmTopup").onclick = async () => {
+            const pwd = document.getElementById("walletPassword").value;
+            const card = document.getElementById("cardNumber").value.replace(/\s/g, '');
+            const sum = parseFloat(document.getElementById("topupSum").value);
+            const msg = document.getElementById("topupMsg");
+            
+            if(pwd !== "1234") { msg.innerText = "❌ Неверный пароль кошелька"; return; }
+            if(card.length !== 16) { msg.innerText = "❌ Некорректный номер карты"; return; }
+            if(sum <= 0) { msg.innerText = "❌ Сумма должна быть больше 0"; return; }
+            
+            // Проверяем карту в системе кошелька
+            const walletUser = await db.collection("users").doc(card).get();
+            if(!walletUser.exists) { msg.innerText = "❌ Карта не найдена в системе кошелька"; return; }
+            if(walletUser.data().balance < sum) { msg.innerText = "❌ Недостаточно средств на карте"; return; }
+            
+            // Снимаем с карты
+            await db.collection("users").doc(card).update({
+                balance: walletUser.data().balance - sum
+            });
+            // Добавляем текущему пользователю
+            const currentBalance = (await db.collection("users").doc(currentUser.uid).get()).data().balance;
+            await db.collection("users").doc(currentUser.uid).update({
+                balance: currentBalance + sum
+            });
+            
+            msg.innerText = "✅ Баланс пополнен!";
+            msg.style.color = "#88ff88";
+            setTimeout(() => { modal.remove(); loadBalance(); }, 1000);
+        };
+        document.getElementById("cancelTopup").onclick = () => modal.remove();
+    };
+    
+    // ЗАГРУЗКА ТОВАРОВ
+    async function loadProducts(searchQuery = "") {
+        let query = db.collection("products").orderBy("createdAt", "desc");
+        if(searchQuery) {
+            query = db.collection("products").where("title", ">=", searchQuery).where("title", "<=", searchQuery + '\uf8ff');
+        }
+        const snapshot = await query.get();
+        const grid = document.getElementById("productsGrid");
+        if(snapshot.empty) { grid.innerHTML = '<div class="empty-state">🛍️ Товаров пока нет<br>Будьте первым продавцом!</div>'; return; }
+        
+        let html = "";
+        for(const doc of snapshot.docs) {
+            const p = doc.data();
+            const seller = await db.collection("users").doc(p.sellerId).get();
+            html += `<div class="product-card" onclick="buyProduct('${doc.id}', ${p.price}, '${p.sellerId}')">
+                        <img src="${p.imageUrl}" class="product-img" onerror="this.src='https://via.placeholder.com/300?text=No+Image'">
+                        <div class="product-info">
+                            <div class="product-title">${escapeHtml(p.title)}</div>
+                            <div class="product-price">${p.price.toLocaleString()} ₽</div>
+                            <div class="product-seller">👤 ${escapeHtml(seller.data()?.name?.split(' ')[0] || 'Продавец')}</div>
+                        </div>
+                    </div>`;
+        }
+        grid.innerHTML = html;
+    }
+    
+    // ПОКУПКА
+    window.buyProduct = async (productId, price, sellerId) => {
+        if(sellerId === currentUser.uid) { alert("❌ Нельзя купить свой товар"); return; }
+        const buyerData = await db.collection("users").doc(currentUser.uid).get();
+        if(buyerData.data().balance < price) { alert("❌ Недостаточно средств"); return; }
+        
+        const product = await db.collection("products").doc(productId).get();
+        if(!product.exists) { alert("❌ Товар уже продан"); return; }
+        
+        // Списать у покупателя, начислить продавцу
+        await db.collection("users").doc(currentUser.uid).update({
+            balance: buyerData.data().balance - price
+        });
+        const sellerData = await db.collection("users").doc(sellerId).get();
+        await db.collection("users").doc(sellerId).update({
+            balance: sellerData.data().balance + price
+        });
+        
+        // Удалить товар
+        await db.collection("products").doc(productId).delete();
+        
+        // Записать покупку
+        await db.collection("purchases").add({
+            productTitle: product.data().title,
+            productImage: product.data().imageUrl,
+            price: price,
+            buyerId: currentUser.uid,
+            sellerId: sellerId,
+            createdAt: new Date()
+        });
+        
+        alert(`✅ Вы купили "${product.data().title}" за ${price} ₽`);
+        loadBalance();
+        loadProducts(document.getElementById("searchInput").value);
+        loadMyProducts();
+        loadMyPurchases();
+    };
+    
+    // МОИ ТОВАРЫ
+    async function loadMyProducts() {
+        const snapshot = await db.collection("products").where("sellerId", "==", currentUser.uid).get();
+        const container = document.getElementById("myProductsList");
+        if(snapshot.empty) { container.innerHTML = '<div class="empty-state">У вас нет товаров на продажу</div>'; return; }
+        
+        let html = "";
+        for(const doc of snapshot.docs) {
+            const p = doc.data();
+            html += `<div class="my-product-item">
+                        <img src="${p.imageUrl}" class="my-product-img">
+                        <div class="my-product-info">
+                            <div style="color:white;">${escapeHtml(p.title)}</div>
+                            <div style="color:#ffaa33;">${p.price} ₽</div>
+                            <button class="delete-btn" onclick="deleteProduct('${doc.id}')">🗑️ Удалить</button>
+                        </div>
+                    </div>`;
+        }
+        container.innerHTML = html;
+    }
+    
+    window.deleteProduct = async (productId) => {
+        await db.collection("products").doc(productId).delete();
+        loadMyProducts();
+        loadProducts(document.getElementById("searchInput").value);
+    };
+    
+    // МОИ ПОКУПКИ
+    async function loadMyPurchases() {
+        const snapshot = await db.collection("purchases").where("buyerId", "==", currentUser.uid).orderBy("createdAt", "desc").get();
+        const container = document.getElementById("myPurchasesList");
+        if(snapshot.empty) { container.innerHTML = '<div class="empty-state">Вы ещё ничего не купили</div>'; return; }
+        
+        let html = "";
+        for(const doc of snapshot.docs) {
+            const p = doc.data();
+            html += `<div class="my-product-item">
+                        <img src="${p.productImage}" class="my-product-img">
+                        <div class="my-product-info">
+                            <div style="color:white;">${escapeHtml(p.productTitle)}</div>
+                            <div style="color:#ffaa33;">${p.price} ₽</div>
+                        </div>
+                    </div>`;
+        }
+        container.innerHTML = html;
+    }
+    
+    // ПУБЛИКАЦИЯ ТОВАРА
+    let selectedFile = null;
+    document.getElementById("fileInputArea").onclick = () => document.getElementById("fileInput").click();
+    document.getElementById("fileInput").onchange = (e) => {
+        selectedFile = e.target.files[0];
+        if(selectedFile) {
+            const reader = new FileReader();
+            reader.onload = (ev) => { document.getElementById("preview").src = ev.target.result; document.getElementById("preview").style.display = "block"; };
+            reader.readAsDataURL(selectedFile);
+        }
+    };
+    
+    document.getElementById("publishBtn").onclick = async () => {
+        const title = document.getElementById("productTitle").value.trim();
+        const desc = document.getElementById("productDesc").value.trim();
+        const price = parseFloat(document.getElementById("productPrice").value);
+        const msg = document.getElementById("publishMsg");
+        
+        if(!title) { msg.innerText = "❌ Введите название"; return; }
+        if(!price || price <= 0) { msg.innerText = "❌ Введите цену"; return; }
+        if(!selectedFile) { msg.innerText = "❌ Выберите фото"; return; }
+        
+        msg.innerText = "⏳ Загрузка...";
+        
+        const storageRef = storage.ref();
+        const fileRef = storageRef.child(`products/${Date.now()}_${selectedFile.name}`);
+        await fileRef.put(selectedFile);
+        const imageUrl = await fileRef.getDownloadURL();
+        
+        await db.collection("products").add({
+            title: title,
+            desc: desc,
+            price: price,
+            imageUrl: imageUrl,
+            sellerId: currentUser.uid,
+            createdAt: new Date()
+        });
+        
+        msg.innerText = "✅ Товар опубликован!";
+        msg.style.color = "#88ff88";
+        setTimeout(() => {
+            document.getElementById("productTitle").value = "";
+            document.getElementById("productDesc").value = "";
+            document.getElementById("productPrice").value = "";
+            document.getElementById("preview").style.display = "none";
+            selectedFile = null;
+            msg.innerText = "";
+            document.querySelector('[data-page="feed"]').click();
+            loadProducts();
+            loadMyProducts();
+        }, 1000);
+    };
+    
+    // НАВИГАЦИЯ
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.onclick = () => {
+            document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+            document.getElementById(btn.getAttribute("data-page") + "Page").classList.add("active");
+            if(btn.getAttribute("data-page") === "feed") loadProducts(document.getElementById("searchInput").value);
+            if(btn.getAttribute("data-page") === "profile") { loadMyProducts(); loadMyPurchases(); }
+        };
+    });
+    
+    document.getElementById("searchInput").oninput = () => loadProducts(document.getElementById("searchInput").value);
+    
+    function escapeHtml(str) { if(!str) return ""; return str.replace(/[&<>]/g, m => m==='&'?'&amp;':m==='<'?'&lt;':'&gt;'); }
+    
+    // ОСНОВНОЙ ЦИКЛ
+    auth.onAuthStateChanged(async (user) => {
+        if(user) {
+            currentUser = user;
+            document.getElementById("authScreen").style.display = "none";
+            document.getElementById("mainScreen").style.display = "flex";
+            await loadBalance();
+            await loadProducts();
+            await loadMyProducts();
+            await loadMyPurchases();
+        } else {
+            currentUser = null;
+            document.getElementById("authScreen").style.display = "block";
+            document.getElementById("mainScreen").style.display = "none";
+        }
+    });
+</script>
+</body>
+</html>
